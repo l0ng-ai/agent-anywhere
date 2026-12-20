@@ -165,6 +165,13 @@ describe('createAttachmentIngestDeps · platform fetch first', () => {
     expect(vi.mocked(fetch)).not.toHaveBeenCalled();
   });
 
+  it('keeps the bytes when the platform omits both the filename and MIME type', async () => {
+    const bytes = new Uint8Array([1, 2, 3]);
+    const deps = createAttachmentIngestDeps(config, async () => ({ bytes }));
+    await expect(deps.download(LARK_URL)).resolves.toStrictEqual({ bytes });
+    expect(vi.mocked(fetch)).not.toHaveBeenCalled();
+  });
+
   it('falls through to HTTP when the platform declines the URL', async () => {
     mockLookup.mockResolvedValue([{ address: '8.8.8.8', family: 4 }] as never);
     vi.mocked(fetch).mockResolvedValue(
@@ -216,6 +223,12 @@ describe('decodeDataUrl', () => {
   it('decodes percent-encoded payloads', () => {
     const got = decodeDataUrl('data:text/plain,hello%20world');
     expect(new TextDecoder().decode(got!.bytes)).toBe('hello world');
+  });
+
+  it('preserves the payload without inventing a content type for a bare data URL', () => {
+    expect(decodeDataUrl('data:,hello%20world')).toStrictEqual({
+      bytes: new TextEncoder().encode('hello world'),
+    });
   });
 
   it('survives extra media parameters before the base64 marker', () => {
